@@ -33,11 +33,7 @@ class SplashActivity : AppCompatActivity() {
         if (!isNavigated) {
             isNavigated = true
             handler.removeCallbacks(navigateRunnable)
-            val destination = if (TicketManager.isLoggedIn(this)) {
-                MainActivity::class.java
-            } else {
-                LoginActivity::class.java
-            }
+            val destination = LoginActivity::class.java
             startActivity(Intent(this, destination))
             finish()
         }
