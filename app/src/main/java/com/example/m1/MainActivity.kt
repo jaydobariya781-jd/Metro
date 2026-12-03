@@ -1,122 +1,185 @@
 package com.example.m1
 
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.cardview.widget.CardView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.fragment.app.Fragment
 
+/**
+ * MainActivity
+ * Central Single-Activity container hosting the 4 primary app Fragments:
+ * 1. HomeFragment (Dashboard & Quick Actions)
+ * 2. TicketsFragment (Active & Past Tickets)
+ * 3. MapFragment (Live Ahmedabad Metro Route Map)
+ * 4. ProfileFragment (User Profile & Account Settings)
+ *
+ * Provides persistent bottom navigation, smooth tab switching, and back-stack handling.
+ */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var llRecentTicketsContainer: LinearLayout
+    private val homeFragment by lazy { HomeFragment() }
+    private val ticketsFragment by lazy { TicketsFragment() }
+    private val mapFragment by lazy { MapFragment() }
+    private val profileFragment by lazy { ProfileFragment() }
+
+    private var currentTabIndex = 0
+
+    // Tab Views
+    private lateinit var navHome: LinearLayout
+    private lateinit var ivNavHome: ImageView
+    private lateinit var tvNavHome: TextView
+
+    private lateinit var navTickets: LinearLayout
+    private lateinit var ivNavTickets: ImageView
+    private lateinit var tvNavTickets: TextView
+
+    private lateinit var navMap: LinearLayout
+    private lateinit var ivNavMap: ImageView
+    private lateinit var tvNavMap: TextView
+
+    private lateinit var navProfile: LinearLayout
+    private lateinit var ivNavProfile: ImageView
+    private lateinit var tvNavProfile: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_home)
 
-        llRecentTicketsContainer = findViewById(R.id.ll_recent_tickets_container)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.home_root)) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
 
-        setupListeners()
-        loadRecentTickets()
+        initNavViews()
+        setupBottomNavListeners()
+        setupBackNavigation()
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun initNavViews() {
+        navHome = findViewById(R.id.nav_home)
+        ivNavHome = findViewById(R.id.iv_nav_home)
+        tvNavHome = findViewById(R.id.tv_nav_home)
+
+        navTickets = findViewById(R.id.nav_tickets)
+        ivNavTickets = findViewById(R.id.iv_nav_tickets)
+        tvNavTickets = findViewById(R.id.tv_nav_tickets)
+
+        navMap = findViewById(R.id.nav_map)
+        ivNavMap = findViewById(R.id.iv_nav_map)
+        tvNavMap = findViewById(R.id.tv_nav_map)
+
+        navProfile = findViewById(R.id.nav_profile)
+        ivNavProfile = findViewById(R.id.iv_nav_profile)
+        tvNavProfile = findViewById(R.id.tv_nav_profile)
+    }
+
+    private fun setupBottomNavListeners() {
+        navHome.setOnClickListener { selectTab(0) }
+        navTickets.setOnClickListener { selectTab(1) }
+        navMap.setOnClickListener { selectTab(2) }
+        navProfile.setOnClickListener { selectTab(3) }
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                // If on another tab, return to Home instead of exiting
+                if (currentTabIndex != 0) {
+                    selectTab(0)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val targetTab = intent?.getStringExtra("TARGET_TAB")
+        val selectTab = intent?.getStringExtra("SELECT_TAB")
+        val isHistory = selectTab == "HISTORY"
+
+        when (targetTab) {
+            "TICKETS" -> selectTab(1, isHistory = isHistory)
+            "MAP" -> selectTab(2)
+            "PROFILE" -> selectTab(3)
+            else -> selectTab(0)
+        }
+    }
+
+    /**
+     * Switches the active Fragment and updates bottom navigation styling.
+     * @param index 0: Home, 1: Tickets, 2: Map, 3: Profile
+     */
+    fun selectTab(index: Int, isHistory: Boolean = false) {
+        currentTabIndex = index
+
+        val targetFragment: Fragment = when (index) {
+            1 -> {
+                if (isHistory) ticketsFragment.setInitialTab(true)
+                ticketsFragment
+            }
+            2 -> mapFragment
+            3 -> profileFragment
+            else -> homeFragment
+        }
+
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.fragment_container, targetFragment)
+            .commit()
+
+        updateBottomNavUI(index)
     }
 
     override fun onResume() {
         super.onResume()
-        loadRecentTickets()
+        UserThemeHelper.applyTheme(this)
+        updateBottomNavUI(currentTabIndex)
+        UserLanguageHelper.applyLanguage(this)
     }
 
-    private fun setupListeners() {
-        val openBooking = {
-            startActivity(Intent(this, BookTicketActivity::class.java))
-        }
+    private fun updateBottomNavUI(selectedIndex: Int) {
+        val isDark = UserThemeHelper.isDarkModeEnabled(this)
+        val activeColor = Color.parseColor(if (isDark) "#60A5FA" else "#1A56C4")
+        val inactiveColor = Color.parseColor(if (isDark) "#94A3B8" else "#AAAAAA")
 
-        // 2x2 Feature Grid
-        findViewById<CardView>(R.id.card_book_ticket)?.setOnClickListener { openBooking() }
+        // Home Tab
+        ivNavHome.imageTintList = ColorStateList.valueOf(if (selectedIndex == 0) activeColor else inactiveColor)
+        tvNavHome.setTextColor(if (selectedIndex == 0) activeColor else inactiveColor)
+        tvNavHome.typeface = if (selectedIndex == 0) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
 
-        findViewById<CardView>(R.id.card_my_tickets)?.setOnClickListener {
-            startActivity(Intent(this, MyTicketsActivity::class.java))
-        }
+        // Tickets Tab
+        ivNavTickets.imageTintList = ColorStateList.valueOf(if (selectedIndex == 1) activeColor else inactiveColor)
+        tvNavTickets.setTextColor(if (selectedIndex == 1) activeColor else inactiveColor)
+        tvNavTickets.typeface = if (selectedIndex == 1) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
 
-        findViewById<CardView>(R.id.card_route_map)?.setOnClickListener {
-            startActivity(Intent(this, MapActivity::class.java))
-        }
+        // Map Tab
+        ivNavMap.imageTintList = ColorStateList.valueOf(if (selectedIndex == 2) activeColor else inactiveColor)
+        tvNavMap.setTextColor(if (selectedIndex == 2) activeColor else inactiveColor)
+        tvNavMap.typeface = if (selectedIndex == 2) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
 
-        findViewById<CardView>(R.id.card_profile_menu)?.setOnClickListener {
-            startActivity(Intent(this, ProfileActivity::class.java))
-        }
-
-        // Notification Icon
-        findViewById<ImageView>(R.id.iv_notification)?.setOnClickListener {
-            Toast.makeText(this, "Ahmedabad Metro: Trains running on time", Toast.LENGTH_SHORT).show()
-        }
-
-        // User Avatar click opens profile
-        findViewById<ImageView>(R.id.iv_avatar)?.setOnClickListener {
-            startActivity(Intent(this, ProfileActivity::class.java))
-        }
-
-        // Recent Bookings - See All
-        findViewById<TextView>(R.id.tv_see_all)?.setOnClickListener {
-            startActivity(Intent(this, MyTicketsActivity::class.java))
-        }
-
-        // Bottom Navigation
-        findViewById<LinearLayout>(R.id.nav_home)?.setOnClickListener {
-            // Already on home
-        }
-
-        findViewById<LinearLayout>(R.id.nav_tickets)?.setOnClickListener {
-            startActivity(Intent(this, MyTicketsActivity::class.java))
-        }
-
-        findViewById<LinearLayout>(R.id.nav_map)?.setOnClickListener {
-            startActivity(Intent(this, MapActivity::class.java))
-        }
-
-        findViewById<LinearLayout>(R.id.nav_profile)?.setOnClickListener {
-            startActivity(Intent(this, ProfileActivity::class.java))
-        }
-    }
-
-    private fun loadRecentTickets() {
-        llRecentTicketsContainer.removeAllViews()
-        val tickets = TicketManager.getAllTickets(this).take(2)
-        val inflater = LayoutInflater.from(this)
-
-        for (ticket in tickets) {
-            val cardView = inflater.inflate(R.layout.item_ticket_card, llRecentTicketsContainer, false)
-
-            cardView.findViewById<TextView>(R.id.tv_ticket_route).text =
-                "${ticket.fromStation} → ${ticket.toStation}"
-
-            val passLabel = if (ticket.passengers == 1) "1 Pass." else "${ticket.passengers} Pass."
-            cardView.findViewById<TextView>(R.id.tv_ticket_datetime).text =
-                "${ticket.date} • ${ticket.time} • $passLabel"
-
-            cardView.findViewById<TextView>(R.id.tv_ticket_id).text =
-                "ID: ${ticket.ticketId}"
-
-            cardView.findViewById<TextView>(R.id.tv_ticket_fare).text =
-                "₹${"%.2f".format(ticket.fare)}"
-
-            val tvStatus = cardView.findViewById<TextView>(R.id.tv_ticket_status)
-            tvStatus.text = ticket.status
-
-            cardView.setOnClickListener {
-                val intent = Intent(this, BookingSuccessActivity::class.java).apply {
-                    putExtra("TICKET_ID", ticket.ticketId)
-                }
-                startActivity(intent)
-            }
-
-            llRecentTicketsContainer.addView(cardView)
-        }
+        // Profile Tab
+        ivNavProfile.imageTintList = ColorStateList.valueOf(if (selectedIndex == 3) activeColor else inactiveColor)
+        tvNavProfile.setTextColor(if (selectedIndex == 3) activeColor else inactiveColor)
+        tvNavProfile.typeface = if (selectedIndex == 3) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 }

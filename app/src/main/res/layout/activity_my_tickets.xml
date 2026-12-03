@@ -106,7 +106,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:text="Past Trips"
+                android:text="History"
                 android:textColor="#888888"
                 android:textSize="14sp"
                 android:gravity="center"

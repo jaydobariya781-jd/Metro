@@ -29,9 +29,13 @@ class SearchTrainsActivity : AppCompatActivity() {
             tvEnd.text = temp
         }
 
-        // Navigate to Book QR Ticket
+        // Navigate to Book QR Ticket with selected stations
         val openBooking = {
-            startActivity(Intent(this, BookQrTicketActivity::class.java))
+            val intent = Intent(this, BookQrTicketActivity::class.java).apply {
+                putExtra("FROM_STATION", tvStart.text.toString())
+                putExtra("TO_STATION", tvEnd.text.toString())
+            }
+            startActivity(intent)
         }
 
         findViewById<MaterialButton>(R.id.btn_book1)?.setOnClickListener { openBooking() }

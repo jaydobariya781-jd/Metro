@@ -63,19 +63,56 @@ class BookTicketActivity : AppCompatActivity() {
     }
 
     private fun setupSpinners() {
-        val adapter = ArrayAdapter(
+        val activeStations = MetroData.getActiveStations()
+        val isDark = UserThemeHelper.isDarkModeEnabled(this)
+        val adapter = object : ArrayAdapter<String>(
             this,
-            android.R.layout.simple_spinner_dropdown_item,
-            MetroData.STATIONS
-        )
+            android.R.layout.simple_spinner_item,
+            activeStations
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                return super.getView(position, convertView, parent).also { view ->
+                    (view as? TextView)?.apply {
+                        setTextColor(android.graphics.Color.parseColor(if (isDark) "#F1F5F9" else "#0F172A"))
+                        textSize = 15f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                    }
+                }
+            }
+        }
         spinnerFrom.adapter = adapter
         spinnerTo.adapter = adapter
 
-        // Set realistic initial selections
-        val fromPos = MetroData.STATIONS.indexOf("Old High Court").coerceAtLeast(0)
-        val toPos = MetroData.STATIONS.indexOf("Vastral Gam").coerceAtLeast(1)
+        // Set realistic initial selections (or honor FROM_STATION intent extra)
+        val requestedFrom = intent.getStringExtra("FROM_STATION")
+        val defaultFrom = if (!requestedFrom.isNullOrBlank() && requestedFrom in activeStations) {
+            requestedFrom
+        } else {
+            "Old High Court"
+        }
+        val fromPos = activeStations.indexOf(defaultFrom).coerceAtLeast(0)
+        var toPos = activeStations.indexOf("Vastral Gam").coerceAtLeast(1.coerceAtMost(activeStations.lastIndex))
+        if (toPos == fromPos && activeStations.size > 1) {
+            toPos = (fromPos + 1) % activeStations.size
+        }
         spinnerFrom.setSelection(fromPos)
         spinnerTo.setSelection(toPos)
+
+        val stationList = activeStations.toList()
+        MetroDialogHelper.attachStationDropdown(
+            context = this,
+            spinner = spinnerFrom,
+            title = "Select From Station",
+            stationNames = stationList,
+            originLatLng = UserLocationHelper.cachedLatLng
+        )
+        MetroDialogHelper.attachStationDropdown(
+            context = this,
+            spinner = spinnerTo,
+            title = "Select To Station",
+            stationNames = stationList,
+            originLatLng = UserLocationHelper.cachedLatLng
+        )
 
         val spinnerListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, p2: Int, p3: Long) {
@@ -115,6 +152,7 @@ class BookTicketActivity : AppCompatActivity() {
                 calendar.get(Calendar.DAY_OF_MONTH)
             )
             dpd.datePicker.minDate = System.currentTimeMillis()
+            MetroDialogHelper.applyDatePickerStyle(this, dpd)
             dpd.show()
         }
     }
@@ -143,18 +181,42 @@ class BookTicketActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.btn_proceed_payment).setOnClickListener {
-            val from = spinnerFrom.selectedItem?.toString() ?: ""
-            val to = spinnerTo.selectedItem?.toString() ?: ""
+            val from = spinnerFrom.selectedItem?.toString()?.trim() ?: ""
+            val to = spinnerTo.selectedItem?.toString()?.trim() ?: ""
 
-            if (from == to) {
-                Toast.makeText(this, "Please select different From and To stations!", Toast.LENGTH_SHORT).show()
+            if (from.isEmpty() || to.isEmpty()) {
+                MetroDialogHelper.showMessage(
+                    context = this,
+                    title = "Select Stations",
+                    message = "Please choose both your origin and destination metro stations.",
+                    tone = MetroDialogHelper.Tone.WARNING,
+                    iconRes = R.drawable.ic_train
+                )
+                return@setOnClickListener
+            }
+
+            if (from.equals(to, ignoreCase = true)) {
+                MetroDialogHelper.showMessage(
+                    context = this,
+                    title = "Invalid Route",
+                    message = "Origin and destination stations cannot be the same. Please select two different stations.",
+                    tone = MetroDialogHelper.Tone.WARNING,
+                    iconRes = R.drawable.ic_train
+                )
+                return@setOnClickListener
+            }
+
+            if (passengerCount !in 1..6 || calculatedFare <= 0.0) {
+                Toast.makeText(this, "Please select a valid passenger count", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
             val isReturn = rbReturn.isChecked
             val journeyType = if (isReturn) "Return Journey" else "Single Journey"
 
-            val intent = Intent(this, PaymentActivity::class.java).apply {
+            Toast.makeText(this, "OTP sent to registered mobile number!", Toast.LENGTH_SHORT).show()
+
+            val intent = Intent(this, PaymentOtpActivity::class.java).apply {
                 putExtra("FROM_STATION", from)
                 putExtra("TO_STATION", to)
                 putExtra("PASSENGERS", passengerCount)
@@ -175,7 +237,7 @@ class BookTicketActivity : AppCompatActivity() {
 
         val passLabel = if (passengerCount == 1) "1 Passenger" else "$passengerCount Passengers"
         val returnLabel = if (isReturn) " (Return)" else ""
-        tvFareBreakdownLabel.text = "Base Fare ($passLabel$returnLabel)"
+        tvFareBreakdownLabel.text = UserLanguageHelper.localizeString(this, "Base Fare ($passLabel$returnLabel)")
         val fareText = "₹${"%.2f".format(calculatedFare)}"
         tvFareBreakdownAmount.text = fareText
         tvTotalFare.text = fareText

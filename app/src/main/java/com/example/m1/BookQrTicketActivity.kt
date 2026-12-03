@@ -6,6 +6,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 class BookQrTicketActivity : AppCompatActivity() {
 
@@ -18,6 +21,9 @@ class BookQrTicketActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_book_qr_ticket)
+
+        val fromStation = intent.getStringExtra("FROM_STATION")?.takeIf { it.isNotBlank() } ?: "Thaltej"
+        val toStation = intent.getStringExtra("TO_STATION")?.takeIf { it.isNotBlank() } ?: "Vastral Gam"
 
         // Back button
         findViewById<ImageView>(R.id.btn_back).setOnClickListener {
@@ -79,9 +85,44 @@ class BookQrTicketActivity : AppCompatActivity() {
             }
         }
 
-        // Pay Now button → navigate to Booking Success
+        // Pay Now button → save ticket to SQLite and navigate to Booking Success
         findViewById<LinearLayout>(R.id.btn_pay_now).setOnClickListener {
-            startActivity(Intent(this, BookingSuccessActivity::class.java))
+            val totalPassengers = (adultsCount + childrenCount).coerceAtLeast(1)
+            val totalFare = (adultsCount * baseFarePerAdult) + taxesAndFees
+
+            val now = Calendar.getInstance().time
+            val dateFormatted = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(now)
+            val timeFormatted = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(now)
+            val dateCompact = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(now)
+            val ticketId = "AMD$dateCompact${(1000..9999).random()}"
+
+            val qrContent = "TicketID: $ticketId\n" +
+                "From: $fromStation\n" +
+                "To: $toStation\n" +
+                "Passengers: $totalPassengers\n" +
+                "Fare: ₹${"%.2f".format(totalFare)}\n" +
+                "Status: PAID"
+
+            val ticket = TicketModel(
+                ticketId = ticketId,
+                fromStation = fromStation,
+                toStation = toStation,
+                passengers = totalPassengers,
+                ticketType = "QR Journey",
+                date = dateFormatted,
+                time = timeFormatted,
+                fare = totalFare,
+                status = "PAID",
+                paymentMethod = "UPI",
+                qrData = qrContent
+            )
+            TicketManager.saveTicket(this, ticket)
+
+            val successIntent = Intent(this, BookingSuccessActivity::class.java).apply {
+                putExtra("TICKET_ID", ticketId)
+            }
+            startActivity(successIntent)
+            finish()
         }
 
         // Initial fare display

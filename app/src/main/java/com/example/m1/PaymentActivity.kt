@@ -78,6 +78,21 @@ class PaymentActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         btnPayNow.setOnClickListener {
+            if (!rbUpi.isChecked && !rbCard.isChecked && !rbNetbanking.isChecked) {
+                MetroDialogHelper.showMessage(
+                    context = this,
+                    title = "Payment Method Required",
+                    message = "Please select UPI, Credit/Debit Card, or Net Banking to continue.",
+                    tone = MetroDialogHelper.Tone.WARNING,
+                    iconRes = R.drawable.ic_credit_card
+                )
+                return@setOnClickListener
+            }
+            if (fare <= 0.0 || passengers <= 0) {
+                Toast.makeText(this, "Invalid booking amount or passenger count", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            btnPayNow.isEnabled = false
             processPayment()
         }
     }
