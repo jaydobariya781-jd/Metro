@@ -62,8 +62,54 @@ class BookTicketActivity : AppCompatActivity() {
         updateFare()
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshStationsFromDb()
+    }
+
     private fun setupSpinners() {
         val activeStations = MetroData.getActiveStations()
+        bindStationAdapters(
+            activeStations = activeStations,
+            selectedFrom = intent.getStringExtra("FROM_STATION")?.takeIf { it.isNotBlank() } ?: "Old High Court",
+            selectedTo = "Vastral Gam"
+        )
+
+        val spinnerListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, p2: Int, p3: Long) {
+                updateFare()
+            }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
+        }
+        spinnerFrom.onItemSelectedListener = spinnerListener
+        spinnerTo.onItemSelectedListener = spinnerListener
+
+        findViewById<ImageView>(R.id.btn_swap_stations).setOnClickListener {
+            val fromIndex = spinnerFrom.selectedItemPosition
+            val toIndex = spinnerTo.selectedItemPosition
+            spinnerFrom.setSelection(toIndex)
+            spinnerTo.setSelection(fromIndex)
+            updateFare()
+        }
+    }
+
+    private fun refreshStationsFromDb() {
+        val currentFrom = spinnerFrom.selectedItem?.toString()
+        val currentTo = spinnerTo.selectedItem?.toString()
+        val latestStations = MetroData.getActiveStations()
+        bindStationAdapters(
+            activeStations = latestStations,
+            selectedFrom = currentFrom ?: "Old High Court",
+            selectedTo = currentTo ?: "Vastral Gam"
+        )
+        updateFare()
+    }
+
+    private fun bindStationAdapters(
+        activeStations: Array<String>,
+        selectedFrom: String,
+        selectedTo: String
+    ) {
         val isDark = UserThemeHelper.isDarkModeEnabled(this)
         val adapter = object : ArrayAdapter<String>(
             this,
@@ -83,15 +129,9 @@ class BookTicketActivity : AppCompatActivity() {
         spinnerFrom.adapter = adapter
         spinnerTo.adapter = adapter
 
-        // Set realistic initial selections (or honor FROM_STATION intent extra)
-        val requestedFrom = intent.getStringExtra("FROM_STATION")
-        val defaultFrom = if (!requestedFrom.isNullOrBlank() && requestedFrom in activeStations) {
-            requestedFrom
-        } else {
-            "Old High Court"
-        }
-        val fromPos = activeStations.indexOf(defaultFrom).coerceAtLeast(0)
-        var toPos = activeStations.indexOf("Vastral Gam").coerceAtLeast(1.coerceAtMost(activeStations.lastIndex))
+        val fromPos = activeStations.indexOfFirst { it.equals(selectedFrom, ignoreCase = true) }.coerceAtLeast(0)
+        var toPos = activeStations.indexOfFirst { it.equals(selectedTo, ignoreCase = true) }
+            .let { if (it >= 0) it else 1.coerceAtMost(activeStations.lastIndex) }
         if (toPos == fromPos && activeStations.size > 1) {
             toPos = (fromPos + 1) % activeStations.size
         }
@@ -113,23 +153,6 @@ class BookTicketActivity : AppCompatActivity() {
             stationNames = stationList,
             originLatLng = UserLocationHelper.cachedLatLng
         )
-
-        val spinnerListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, p2: Int, p3: Long) {
-                updateFare()
-            }
-            override fun onNothingSelected(p0: AdapterView<*>?) {}
-        }
-        spinnerFrom.onItemSelectedListener = spinnerListener
-        spinnerTo.onItemSelectedListener = spinnerListener
-
-        findViewById<ImageView>(R.id.btn_swap_stations).setOnClickListener {
-            val fromIndex = spinnerFrom.selectedItemPosition
-            val toIndex = spinnerTo.selectedItemPosition
-            spinnerFrom.setSelection(toIndex)
-            spinnerTo.setSelection(fromIndex)
-            updateFare()
-        }
     }
 
     private fun setupDatePicker() {
