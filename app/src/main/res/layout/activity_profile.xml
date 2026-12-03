@@ -254,7 +254,7 @@
                         android:layout_marginStart="48dp"
                         android:background="#F4F4F6" />
 
-                    <!-- Item 4: Payment Methods -->
+                    <!-- Item 4: Daily Pass -->
                     <LinearLayout
                         android:id="@+id/row_payment_methods"
                         android:layout_width="match_parent"
@@ -269,16 +269,16 @@
                         <ImageView
                             android:layout_width="22dp"
                             android:layout_height="22dp"
-                            android:src="@drawable/ic_lock"
-                            android:tint="#1A56C4"
-                            android:contentDescription="Payment" />
+                            android:src="@drawable/ic_qr_ticket"
+                            app:tint="#1A56C4"
+                            android:contentDescription="Daily Pass" />
 
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginStart="16dp"
-                            android:text="Payment Methods"
+                            android:text="Daily Pass"
                             android:textColor="#1A1A2E"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -374,6 +374,49 @@
                             android:layout_height="16dp"
                             android:src="@drawable/ic_chevron_right"
                             android:tint="#CCCCCC"
+                            android:contentDescription="Arrow" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginStart="48dp"
+                        android:background="#F4F4F6" />
+
+                    <!-- Item 7: Admin Panel -->
+                    <LinearLayout
+                        android:id="@+id/row_admin_panel"
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:clickable="true"
+                        android:focusable="true">
+
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:src="@drawable/ic_admin_shield"
+                            android:tint="#7C3AED"
+                            android:contentDescription="Admin Panel" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="16dp"
+                            android:text="Admin Panel"
+                            android:textColor="#7C3AED"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:src="@drawable/ic_chevron_right"
+                            android:tint="#7C3AED"
                             android:contentDescription="Arrow" />
                     </LinearLayout>
 

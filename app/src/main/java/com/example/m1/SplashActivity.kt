@@ -33,8 +33,22 @@ class SplashActivity : AppCompatActivity() {
         if (!isNavigated) {
             isNavigated = true
             handler.removeCallbacks(navigateRunnable)
-            val destination = LoginActivity::class.java
-            startActivity(Intent(this, destination))
+
+            val intent = when {
+                // When app is installed, onboarding screens open one time only
+                !TicketManager.isOnboardingCompleted(this) -> {
+                    Intent(this, OnboardingActivity::class.java)
+                }
+                // Subsequent launches: directly to MainActivity if user is logged in
+                TicketManager.isLoggedIn(this) -> {
+                    Intent(this, MainActivity::class.java)
+                }
+                // Subsequent launches: directly to LoginActivity if not logged in
+                else -> {
+                    Intent(this, LoginActivity::class.java)
+                }
+            }
+            startActivity(intent)
             finish()
         }
     }

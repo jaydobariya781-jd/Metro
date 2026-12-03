@@ -11,9 +11,13 @@ class Onboarding3Activity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_onboarding3)
 
-        // Get Started -> Login
+        // Get Started -> Login (Marks onboarding completed so it never opens again)
         findViewById<Button>(R.id.btn_get_started).setOnClickListener {
-            startActivity(Intent(this, LoginActivity::class.java))
+            TicketManager.setOnboardingCompleted(this)
+            val intent = Intent(this, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            startActivity(intent)
             finish()
         }
     }

@@ -12,9 +12,13 @@ class OnboardingActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_onboarding)
 
-        // Skip to Login
+        // Skip to Login (Marks onboarding completed so it never opens again)
         findViewById<TextView>(R.id.tv_skip).setOnClickListener {
-            startActivity(Intent(this, LoginActivity::class.java))
+            TicketManager.setOnboardingCompleted(this)
+            val intent = Intent(this, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            startActivity(intent)
             finish()
         }
 

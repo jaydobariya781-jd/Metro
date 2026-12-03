@@ -34,9 +34,9 @@
                 android:layout_width="60dp"
                 android:layout_height="60dp"
                 android:layout_gravity="center"
-                android:src="@drawable/ic_launcher_foreground"
+                android:src="@drawable/ic_train"
                 android:contentDescription="Metro Icon"
-                android:tint="#1565C0" />
+                />
 
         </androidx.cardview.widget.CardView>
 

@@ -44,7 +44,7 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_launcher_foreground"
+                    android:src="@drawable/ic_train"
                     android:contentDescription="Metro Icon"
                     android:tint="#FFFFFF" />
 
@@ -131,6 +131,18 @@
 
             </LinearLayout>
 
+            <!-- Phone Error Message -->
+            <TextView
+                android:id="@+id/tv_phone_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Please enter a valid 10-digit mobile number"
+                android:textColor="#EF4444"
+                android:textSize="12sp"
+                android:fontFamily="sans-serif-medium"
+                android:visibility="gone" />
+
             <!-- Send OTP Button -->
             <Button
                 android:id="@+id/btn_send_otp"
@@ -144,6 +156,36 @@
                 android:fontFamily="sans-serif-medium"
                 android:background="@drawable/bg_btn_next"
                 android:stateListAnimator="@null" />
+
+            <!-- Admin Console Login Link -->
+            <LinearLayout
+                android:id="@+id/ll_admin_login_entry"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:padding="8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_admin_shield"
+                    app:tint="#5B5CE6"
+                    android:contentDescription="Admin Login" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="Admin Console Login"
+                    android:textColor="#5B5CE6"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
