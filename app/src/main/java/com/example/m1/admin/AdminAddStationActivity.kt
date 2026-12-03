@@ -231,7 +231,13 @@ class AdminAddStationActivity : AppCompatActivity() {
 
     private fun saveStation() {
         val name = etStationName.text.toString().trim()
-        val code = etStationCode.text.toString().trim().uppercase()
+        val allStations = StationManager.getStations()
+        val currentId = editingStation?.id
+        var code = etStationCode.text.toString().trim().uppercase()
+        if (code.isEmpty() && name.length >= 2) {
+            code = generateUniqueCode(name, allStations, currentId)
+            etStationCode.setText(code)
+        }
         val line = metroLines.getOrElse(spinnerMetroLine.selectedItemPosition) { StationManager.LINE_BLUE }
         val address = etAddress.text.toString().trim()
         val latitude = etLatitude.text.toString().trim()
@@ -249,8 +255,6 @@ class AdminAddStationActivity : AppCompatActivity() {
             return
         }
 
-        val currentId = editingStation?.id
-        val allStations = StationManager.getStations()
         if (allStations.any { it.id != currentId && it.name.equals(name, ignoreCase = true) }) {
             etStationName.error = "A station named '$name' already exists"
             etStationName.requestFocus()
@@ -328,6 +332,23 @@ class AdminAddStationActivity : AppCompatActivity() {
         }
 
         finish()
+    }
+
+    private fun generateUniqueCode(
+        name: String,
+        existingStations: List<StationModel>,
+        currentId: String?
+    ): String {
+        val lettersOnly = name.uppercase().filter { it.isLetterOrDigit() }
+        val base = (if (lettersOnly.length >= 3) lettersOnly.take(3) else lettersOnly.padEnd(2, 'S'))
+            .take(4)
+        var candidate = base
+        var suffix = 2
+        while (existingStations.any { it.id != currentId && it.code.equals(candidate, ignoreCase = true) }) {
+            candidate = "${base.take(3)}$suffix"
+            suffix++
+        }
+        return candidate
     }
 
     private fun navigateToAdminHome() {

@@ -75,6 +75,10 @@ object StationManager {
         db.updateStation(updated)
     }
 
+    fun renameStation(id: String, newName: String): Boolean {
+        return db.renameStationAndReferences(id, newName)
+    }
+
     fun deleteStation(id: String) {
         db.deleteStation(id)
     }

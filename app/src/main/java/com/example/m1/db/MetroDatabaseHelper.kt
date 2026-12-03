@@ -791,6 +791,8 @@ class MetroDatabaseHelper private constructor(context: Context) :
     }
 
     fun updateStation(station: StationModel) {
+        val existing = getStationById(station.id)
+        val db = writableDatabase
         val values = ContentValues().apply {
             put(COL_ST_NAME, station.name)
             put(COL_ST_CODE, station.code)
@@ -806,7 +808,16 @@ class MetroDatabaseHelper private constructor(context: Context) :
             put(COL_ST_HAS_RESTROOM, if (station.hasRestroom) 1 else 0)
             put(COL_ST_HAS_TICKET_COUNTER, if (station.hasTicketCounter) 1 else 0)
         }
-        writableDatabase.update(TABLE_STATIONS, values, "$COL_ST_ID = ?", arrayOf(station.id))
+        db.beginTransaction()
+        try {
+            db.update(TABLE_STATIONS, values, "$COL_ST_ID = ?", arrayOf(station.id))
+            if (existing != null && !existing.name.equals(station.name, ignoreCase = false)) {
+                propagateStationRename(db, existing.name, station.name)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
         val statusText = if (station.isActive) "Active & Operational" else "Inactive (Maintenance)"
         addNotification(
             title = "Station Update: ${station.name} (${station.code})",
@@ -816,6 +827,59 @@ class MetroDatabaseHelper private constructor(context: Context) :
             audience = "ALL",
             actionTarget = "MAP"
         )
+    }
+
+    /**
+     * Renames a station and propagates the new name to saved stations and tickets
+     * so the updated station name appears everywhere in the app.
+     */
+    fun renameStationAndReferences(stationId: String, newName: String): Boolean {
+        val trimmedName = newName.trim()
+        if (trimmedName.length < 2) return false
+        val existing = getStationById(stationId) ?: return false
+        val oldName = existing.name
+        if (oldName == trimmedName) return true
+
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val values = ContentValues().apply {
+                put(COL_ST_NAME, trimmedName)
+            }
+            val updatedRows = db.update(TABLE_STATIONS, values, "$COL_ST_ID = ?", arrayOf(stationId))
+            if (updatedRows <= 0) return false
+            propagateStationRename(db, oldName, trimmedName)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+
+        addNotification(
+            title = "Station Renamed: $oldName → $trimmedName",
+            subtitle = "${existing.code} • ${existing.line.uppercase()}",
+            message = "$oldName has been renamed to $trimmedName on ${existing.line}.",
+            category = "ALERT",
+            audience = "ALL",
+            actionTarget = "MAP"
+        )
+        return true
+    }
+
+    private fun propagateStationRename(db: SQLiteDatabase, oldName: String, newName: String) {
+        val savedValues = ContentValues().apply {
+            put(COL_SAVED_NAME, newName)
+        }
+        db.update(TABLE_SAVED_STATIONS, savedValues, "LOWER($COL_SAVED_NAME) = LOWER(?)", arrayOf(oldName))
+
+        val fromValues = ContentValues().apply {
+            put(COL_T_FROM, newName)
+        }
+        db.update(TABLE_TICKETS, fromValues, "LOWER($COL_T_FROM) = LOWER(?)", arrayOf(oldName))
+
+        val toValues = ContentValues().apply {
+            put(COL_T_TO, newName)
+        }
+        db.update(TABLE_TICKETS, toValues, "LOWER($COL_T_TO) = LOWER(?)", arrayOf(oldName))
     }
 
     fun deleteStation(id: String) {

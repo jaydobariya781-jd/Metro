@@ -13,10 +13,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.cardview.widget.CardView
 import androidx.core.content.ContextCompat
 import com.example.m1.AvatarStorageHelper
+import com.example.m1.MetroDialogHelper
 import com.example.m1.NotificationsActivity
 import com.example.m1.R
 import com.example.m1.TicketManager
 import com.example.m1.db.MetroDatabaseHelper
+import com.google.android.material.button.MaterialButton
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -39,12 +41,17 @@ class AdminActivity : AppCompatActivity() {
 
         setupHeader()
         setupCards()
+        setupQuickActions()
         setupTransactions()
         setupBottomNav()
     }
 
     override fun onResume() {
         super.onResume()
+        refreshDashboard()
+    }
+
+    private fun refreshDashboard() {
         AvatarStorageHelper.loadAdminAvatar(this, findViewById(R.id.iv_admin_profile))
         val db = MetroDatabaseHelper.getInstance(this)
         val numFmt = NumberFormat.getIntegerInstance(Locale("en", "IN"))
@@ -147,6 +154,97 @@ class AdminActivity : AppCompatActivity() {
         findViewById<CardView>(R.id.card_manage_stations)?.setOnClickListener {
             startActivity(Intent(this, AdminManageStationsActivity::class.java))
         }
+    }
+
+    private fun setupQuickActions() {
+        findViewById<MaterialButton>(R.id.btn_admin_add_station)?.setOnClickListener {
+            startActivity(Intent(this, AdminAddStationActivity::class.java))
+        }
+
+        findViewById<MaterialButton>(R.id.btn_admin_change_station_name)?.setOnClickListener {
+            openStationPickerForRename()
+        }
+    }
+
+    private fun openStationPickerForRename() {
+        val stations = StationManager.getStations()
+        if (stations.isEmpty()) {
+            MetroDialogHelper.showMessage(
+                context = this,
+                title = "No Stations Found",
+                message = "Add a station first before renaming.",
+                tone = MetroDialogHelper.Tone.WARNING,
+                iconRes = R.drawable.ic_train
+            )
+            return
+        }
+
+        MetroDialogHelper.showStationPicker(
+            context = this,
+            title = "Select Station to Rename",
+            stations = stations,
+            anchorBottom = false
+        ) { selectedStation ->
+            showRenameStationDialog(selectedStation)
+        }
+    }
+
+    private fun showRenameStationDialog(station: StationModel) {
+        val form = MetroDialogHelper.createFormContainer(this)
+        form.addView(MetroDialogHelper.createLabel(this, "Current Station (${station.code} • ${station.line})", topMarginDp = 4))
+        form.addView(MetroDialogHelper.createLabel(this, "New Station Name", topMarginDp = 10))
+        val etNewName = MetroDialogHelper.createInput(
+            context = this,
+            hint = "Enter new station name",
+            initialValue = station.name
+        ).apply {
+            setSelection(text.length)
+        }
+        form.addView(etNewName)
+
+        MetroDialogHelper.showCustomForm(
+            context = this,
+            title = "Change Station Name",
+            subtitle = "Updates station name across booking, map, and tickets",
+            contentView = form,
+            positiveText = "Save Changes",
+            negativeText = "Cancel",
+            iconRes = R.drawable.ic_pencil_edit,
+            onValidatePositive = { dialog ->
+                val newName = etNewName.text.toString().trim()
+                if (newName.length < 2) {
+                    etNewName.error = "Station name must be at least 2 characters"
+                    etNewName.requestFocus()
+                    return@showCustomForm
+                }
+                if (newName == station.name) {
+                    etNewName.error = "Enter a different station name"
+                    etNewName.requestFocus()
+                    return@showCustomForm
+                }
+                val duplicate = StationManager.getStations().any {
+                    it.id != station.id && it.name.equals(newName, ignoreCase = true)
+                }
+                if (duplicate) {
+                    etNewName.error = "A station named '$newName' already exists"
+                    etNewName.requestFocus()
+                    return@showCustomForm
+                }
+
+                val saved = StationManager.renameStation(station.id, newName)
+                if (saved) {
+                    Toast.makeText(
+                        this,
+                        "Renamed '${station.name}' to '$newName'",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    refreshDashboard()
+                } else {
+                    Toast.makeText(this, "Unable to update station name", Toast.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+            }
+        )
     }
 
     private fun setupTransactions() {
